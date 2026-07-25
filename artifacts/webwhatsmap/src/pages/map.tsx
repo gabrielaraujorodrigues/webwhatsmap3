@@ -4,295 +4,333 @@ import { useAppContext } from '@/context/AppContext';
 import { useListRooms, useListGossipRooms, useCreateGossipRoom, Room } from '@workspace/api-client-react';
 import { useToast } from '@/hooks/use-toast';
 import { AvatarBubble } from '@/components/AvatarBubble';
-import { MapPin, Users, LogOut, MessageSquareWarning, Plus } from 'lucide-react';
+import { LogOut, Plus, Users, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+
+// Room type → emoji icon + Portuguese label + green shade
+const ROOM_META: Record<string, { emoji: string; label: string; bg: string; glow: string }> = {
+  bar:         { emoji: '🍺', label: 'Boteco', bg: '#00c85115', glow: '#00c851' },
+  living_room: { emoji: '🛋️', label: 'Sala', bg: '#34c75915', glow: '#34c759' },
+  cinema:      { emoji: '🎬', label: 'Cinema', bg: '#1eff7a15', glow: '#1eff7a' },
+  beach:       { emoji: '🏖️', label: 'Praia', bg: '#00e5ff15', glow: '#00e5ff' },
+  park:        { emoji: '🌳', label: 'Parque', bg: '#4cd96415', glow: '#4cd964' },
+  dance_floor: { emoji: '🪩', label: 'Pista', bg: '#00c85120', glow: '#00c851' },
+  default:     { emoji: '🏠', label: 'Local', bg: '#00c85112', glow: '#00c851' },
+};
 
 export default function NeighborhoodMap() {
   const [, setLocation] = useLocation();
   const { currentUser, setCurrentUser, onlineUsers, presenceMap, socket } = useAppContext();
   const { data: rooms = [], isLoading } = useListRooms();
-  const { data: gossipRooms = [], refetch: refetchGossipRooms } = useListGossipRooms();
+  const { data: gossipRooms = [], refetch: refetchGossip } = useListGossipRooms();
   const createGossipRoom = useCreateGossipRoom();
   const { toast } = useToast();
 
-  const [newGossipName, setNewGossipName] = useState('');
+  const [gossipName, setGossipName] = useState('');
+  const [gossipOpen, setGossipOpen] = useState(false);
 
   useEffect(() => {
-    if (!currentUser) {
-      setLocation('/');
-      return;
-    }
+    if (!currentUser) { setLocation('/'); return; }
+    if (!socket) return;
 
-    if (socket) {
-      socket.on('user-joined-room', (data: { userName: string; roomName: string }) => {
-        toast({
-          title: "Someone walked in",
-          description: `${data.userName} joined ${data.roomName}`,
-        });
-      });
-
-      socket.on('user-left-room', (data: { userName: string; roomName: string }) => {
-        // Optional toast
-      });
-
-      socket.on('entry-approved', (data: { roomId: number }) => {
-        toast({
-          title: "Entry Approved",
-          description: "The host let you in!",
-        });
-        setLocation(`/room/${data.roomId}`);
-      });
-
-      socket.on('entry-rejected', () => {
-        toast({
-          title: "Entry Denied",
-          description: "The host rejected your entry request.",
-          variant: "destructive"
-        });
-      });
-    }
+    socket.on('user-joined-room', (data: { userName: string; roomName: string }) => {
+      toast({ title: '👋 Chegou alguém!', description: `${data.userName} entrou em ${data.roomName}` });
+    });
+    socket.on('entry-approved', (data: { roomId: number }) => {
+      toast({ title: '✅ Entrada liberada!', description: 'O anfitrião te deixou entrar.' });
+      setLocation(`/room/${data.roomId}`);
+    });
+    socket.on('entry-rejected', () => {
+      toast({ title: '🚫 Entrada negada', description: 'O anfitrião não deixou você entrar.', variant: 'destructive' });
+    });
 
     return () => {
-      if (socket) {
-        socket.off('user-joined-room');
-        socket.off('user-left-room');
-        socket.off('entry-approved');
-        socket.off('entry-rejected');
-      }
+      socket.off('user-joined-room');
+      socket.off('entry-approved');
+      socket.off('entry-rejected');
     };
   }, [currentUser, socket, toast, setLocation]);
 
-  const handleLogout = () => {
-    setCurrentUser(null);
-    setLocation('/');
-  };
-
   const handleRoomClick = (room: Room) => {
-    if (!currentUser) return;
-    
-    if (room.requiresApproval && room.userCount > 0) {
-      toast({
-        title: "Knocking...",
-        description: `Asking permission to enter ${room.name}.`,
-      });
-      if (socket) {
-        socket.emit('request-entry', { userId: currentUser.id, roomId: room.id });
-      }
+    if (!currentUser || !socket) return;
+    if (room.requiresApproval && (room.userCount ?? 0) > 0) {
+      toast({ title: '🚪 Batendo na porta...', description: `Pedindo permissão para entrar em ${room.name}` });
+      socket.emit('request-entry', { userId: currentUser.id, roomId: room.id });
     } else {
-      if (socket) {
-        socket.emit('join-room', { userId: currentUser.id, roomId: room.id });
-      }
+      socket.emit('join-room', { userId: currentUser.id, roomId: room.id });
       setLocation(`/room/${room.id}`);
     }
   };
 
   const handleCreateGossip = () => {
-    if (!newGossipName.trim() || !currentUser) return;
+    if (!gossipName.trim() || !currentUser) return;
     createGossipRoom.mutate({
-      data: {
-        name: newGossipName,
-        creatorId: currentUser.id,
-        memberIds: [currentUser.id]
-      }
+      data: { name: gossipName, creatorId: currentUser.id, memberIds: [currentUser.id] }
     }, {
-      onSuccess: (newRoom) => {
-        refetchGossipRooms();
-        setLocation(`/gossip/${newRoom.id}`);
-      }
+      onSuccess: (r) => { refetchGossip(); setGossipOpen(false); setLocation(`/gossip/${r.id}`); }
     });
   };
 
   const usersByRoom = useMemo(() => {
     const map: Record<number, typeof onlineUsers> = {};
-    onlineUsers.forEach(user => {
-      const roomId = presenceMap[user.id];
-      if (roomId) {
-        if (!map[roomId]) map[roomId] = [];
-        map[roomId].push(user);
-      }
+    onlineUsers.forEach(u => {
+      const rid = presenceMap[u.id];
+      if (rid) { if (!map[rid]) map[rid] = []; map[rid].push(u); }
     });
     return map;
   }, [onlineUsers, presenceMap]);
 
-  const wanderingUsers = onlineUsers.filter(u => !presenceMap[u.id]);
-  const myGossipRooms = gossipRooms.filter(r => currentUser && r.memberIds.includes(currentUser.id));
+  const wandering = onlineUsers.filter(u => !presenceMap[u.id]);
+  const myGossip = gossipRooms.filter(r => currentUser && r.memberIds.includes(currentUser.id));
 
   if (isLoading) {
-    return <div className="min-h-screen flex items-center justify-center bg-background"><div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin"></div></div>;
+    return (
+      <div className="min-h-screen bg-[#0a0a0f] flex items-center justify-center">
+        <div className="text-[#00c851] text-xl font-bold animate-pulse">Carregando o bairro...</div>
+      </div>
+    );
   }
 
   return (
-    <div className="min-h-screen w-full bg-background map-grid-pattern relative overflow-hidden flex flex-col md:flex-row">
-      
-      {/* Sidebar */}
-      <div className="w-full md:w-72 bg-card/80 backdrop-blur-xl border-r border-border flex flex-col h-[100dvh] z-10">
-        
-        {/* Online Now Section */}
-        <div className="p-4 border-b border-border flex-1 flex flex-col min-h-0">
-          <div className="flex items-center justify-between mb-4 shrink-0">
-            <h2 className="text-sm font-bold uppercase tracking-wider flex items-center gap-2 neon-text-primary text-primary">
-              <Users className="w-4 h-4" /> Online Now
-            </h2>
-            <span className="bg-primary/20 text-primary text-xs px-2 py-0.5 rounded-full font-mono">{onlineUsers.length}</span>
-          </div>
+    <div className="min-h-screen bg-[#0a0a0f] relative overflow-hidden">
+      {/* Background grid */}
+      <div className="absolute inset-0 pointer-events-none" style={{
+        backgroundImage: 'linear-gradient(rgba(0,200,81,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(0,200,81,0.06) 1px, transparent 1px)',
+        backgroundSize: '60px 60px'
+      }} />
+      <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-[#00c851] to-transparent opacity-60" />
 
-          <div className="flex-1 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
-            {onlineUsers.map(user => {
-              const currentRoomId = presenceMap[user.id];
-              const currentRoom = rooms.find(r => r.id === currentRoomId);
-              return (
-                <div key={user.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 transition-colors cursor-pointer group" onClick={() => setLocation(`/profile/${user.id}`)}>
-                  <AvatarBubble user={user} size="sm" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-bold truncate group-hover:text-primary transition-colors">{user.displayName}</p>
-                    <p className="text-[10px] text-muted-foreground truncate uppercase font-bold">
-                      {currentRoom ? currentRoom.name : 'Outside'}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
+      {/* Top bar */}
+      <div className="relative z-20 flex items-center justify-between px-6 py-4 bg-black/40 backdrop-blur-xl border-b border-[#00c851]/10">
+        <div className="flex items-center gap-3">
+          <span className="text-2xl">🗺️</span>
+          <div>
+            <h1 className="text-white font-black text-lg leading-none" style={{ textShadow: '0 0 15px #00c85180' }}>
+              WebWhatsMap
+            </h1>
+            <p className="text-[#00c851]/60 text-xs">Bairro Virtual</p>
           </div>
         </div>
 
-        {/* Gossip Rooms Section */}
-        <div className="p-4 border-b border-border shrink-0 max-h-48 flex flex-col">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-bold uppercase tracking-wider flex items-center gap-2 text-white/50">
-              <MessageSquareWarning className="w-4 h-4" /> Secrets
-            </h2>
-            
-            <Dialog>
-              <DialogTrigger asChild>
-                <Button variant="ghost" size="icon" className="w-6 h-6 h-7 w-7 text-white/50 hover:text-white">
-                  <Plus className="w-4 h-4" />
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="border-white/10 bg-black/90 neon-glow-secondary">
-                <DialogHeader>
-                  <DialogTitle>Start a Rumor</DialogTitle>
-                </DialogHeader>
-                <div className="space-y-4 py-4">
-                  <Input 
-                    placeholder="Gossip Room Name" 
-                    value={newGossipName} 
-                    onChange={e => setNewGossipName(e.target.value)} 
-                    className="bg-white/5 border-white/10 focus-visible:ring-white/30"
-                  />
-                  <Button className="w-full bg-white text-black hover:bg-white/90" onClick={handleCreateGossip} disabled={!newGossipName}>
-                    Create Vault
-                  </Button>
-                </div>
-              </DialogContent>
-            </Dialog>
+        <div className="flex items-center gap-3">
+          {/* Online count */}
+          <div className="flex items-center gap-2 bg-[#00c851]/10 border border-[#00c851]/20 rounded-full px-3 py-1.5">
+            <div className="w-2 h-2 rounded-full bg-[#00c851] animate-pulse" />
+            <span className="text-[#00c851] text-xs font-bold">{onlineUsers.length} online</span>
           </div>
-          
-          <div className="overflow-y-auto custom-scrollbar flex-1 space-y-1">
-            {myGossipRooms.length === 0 ? (
-              <p className="text-xs text-muted-foreground italic">No active rumors.</p>
-            ) : (
-              myGossipRooms.map(room => (
-                <div 
-                  key={room.id} 
-                  className="p-2 bg-white/5 hover:bg-white/10 rounded-md cursor-pointer transition-colors flex items-center justify-between"
-                  onClick={() => setLocation(`/gossip/${room.id}`)}
-                >
-                  <span className="text-sm truncate">🤫 {room.name}</span>
-                  <span className="text-[10px] text-white/30">{room.memberCount} members</span>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
 
-        {/* User Profile Footer */}
-        <div className="p-4 shrink-0 bg-background/50">
-          {currentUser && (
-            <div className="flex items-center gap-3">
-              <AvatarBubble user={{...currentUser, isOnline: true}} size="sm" onClick={() => setLocation(`/profile/${currentUser.id}`)} className="cursor-pointer hover:scale-105 transition-transform" />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold truncate">You</p>
-                <p className="text-[10px] text-muted-foreground uppercase font-bold truncate">{currentUser.whatsappNumber}</p>
-              </div>
-              <Button variant="ghost" size="icon" onClick={handleLogout} className="text-muted-foreground hover:text-destructive">
-                <LogOut className="w-4 h-4" />
-              </Button>
-            </div>
-          )}
+          {/* Current user avatar */}
+          {currentUser && <AvatarBubble user={currentUser} size="sm" onClick={() => setLocation(`/profile/${currentUser.id}`)} />}
+
+          <Button variant="ghost" size="icon" className="text-white/40 hover:text-red-400 hover:bg-red-400/10 rounded-full"
+            onClick={() => { setCurrentUser(null); setLocation('/'); }}>
+            <LogOut className="w-4 h-4" />
+          </Button>
         </div>
       </div>
 
-      {/* Main Map Canvas */}
-      <div className="flex-1 relative overflow-auto custom-scrollbar">
-        <div className="min-w-[1000px] min-h-[800px] w-full h-full relative p-8">
-          
-          {rooms.map((room) => {
-            const x = room.positionX || Math.floor(Math.random() * 80) + 10;
-            const y = room.positionY || Math.floor(Math.random() * 80) + 10;
-            const occupants = usersByRoom[room.id] || [];
-            
-            return (
-              <div 
-                key={room.id}
-                className="absolute flex flex-col items-center group cursor-pointer transition-transform hover:scale-105"
-                style={{ left: `${x}%`, top: `${y}%`, transform: 'translate(-50%, -50%)' }}
-                onClick={() => handleRoomClick(room)}
-              >
-                {/* Floating Avatars */}
-                <div className="absolute -top-12 flex -space-x-4 pointer-events-none z-20">
-                  {occupants.slice(0, 3).map((user, i) => (
-                    <AvatarBubble key={user.id} user={user} size="sm" className={`z-[${3-i}]`} />
-                  ))}
-                  {occupants.length > 3 && (
-                    <div className="w-8 h-8 rounded-full bg-background border-2 border-primary flex items-center justify-center text-xs font-bold z-0">
-                      +{occupants.length - 3}
-                    </div>
-                  )}
-                </div>
+      <div className="relative z-10 flex gap-0 h-[calc(100vh-65px)]">
 
-                {/* Building Icon */}
-                <div 
-                  className="w-24 h-24 rounded-2xl flex items-center justify-center shadow-xl transition-all duration-300 relative z-10"
-                  style={{ 
-                    backgroundColor: `${room.color}20`,
-                    border: `2px solid ${room.color}`,
-                    boxShadow: `0 0 20px ${room.color}40, inset 0 0 20px ${room.color}20`
-                  }}
+        {/* Main map area */}
+        <div className="flex-1 p-6 overflow-y-auto">
+
+          {/* Section: Lugares do Bairro */}
+          <div className="mb-8">
+            <div className="flex items-center gap-3 mb-5">
+              <div className="w-1 h-6 rounded-full bg-[#00c851]" />
+              <h2 className="text-white font-black text-xl">Lugares do Bairro</h2>
+              <div className="flex-1 h-px bg-[#00c851]/10" />
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+              {rooms.map(room => {
+                const meta = ROOM_META[room.type] || ROOM_META.default;
+                const occupants = usersByRoom[room.id] || [];
+
+                return (
+                  <button
+                    key={room.id}
+                    onClick={() => handleRoomClick(room)}
+                    className="group relative flex flex-col items-center p-5 rounded-3xl border transition-all duration-300 hover:scale-105 active:scale-95 text-left"
+                    style={{
+                      background: meta.bg,
+                      borderColor: `${meta.glow}30`,
+                      boxShadow: `0 4px 20px ${meta.glow}10`,
+                    }}
+                    onMouseEnter={e => {
+                      (e.currentTarget as HTMLElement).style.boxShadow = `0 8px 40px ${meta.glow}40, 0 0 0 1px ${meta.glow}60`;
+                      (e.currentTarget as HTMLElement).style.borderColor = `${meta.glow}60`;
+                    }}
+                    onMouseLeave={e => {
+                      (e.currentTarget as HTMLElement).style.boxShadow = `0 4px 20px ${meta.glow}10`;
+                      (e.currentTarget as HTMLElement).style.borderColor = `${meta.glow}30`;
+                    }}
+                  >
+                    {/* Lock badge */}
+                    {room.requiresApproval && (
+                      <div className="absolute top-3 right-3 text-xs bg-red-500/20 border border-red-500/40 text-red-400 rounded-full w-5 h-5 flex items-center justify-center">
+                        🔒
+                      </div>
+                    )}
+
+                    {/* Big building emoji */}
+                    <div
+                      className="w-16 h-16 rounded-2xl flex items-center justify-center mb-3 transition-all duration-300 group-hover:scale-110"
+                      style={{
+                        background: `${meta.glow}18`,
+                        border: `2px solid ${meta.glow}40`,
+                        boxShadow: `0 0 20px ${meta.glow}20`,
+                      }}
+                    >
+                      <span className="text-3xl">{meta.emoji}</span>
+                    </div>
+
+                    {/* Name */}
+                    <p className="font-black text-sm text-white text-center leading-tight mb-1"
+                       style={{ textShadow: `0 0 8px ${meta.glow}60` }}>
+                      {room.name}
+                    </p>
+                    <p className="text-[10px] font-medium mb-3"
+                       style={{ color: `${meta.glow}90` }}>
+                      {meta.label}
+                    </p>
+
+                    {/* Occupants */}
+                    {occupants.length > 0 ? (
+                      <div className="flex items-center gap-1">
+                        <div className="flex -space-x-2">
+                          {occupants.slice(0, 3).map(u => (
+                            <div key={u.id} className="w-6 h-6 rounded-full border-2 border-[#0a0a0f] overflow-hidden">
+                              <img src={u.avatarConfig ? `https://api.dicebear.com/9.x/${u.avatarConfig.avatarStyle || 'notionists'}/svg?seed=${u.id}&backgroundColor=0d0d14` : ''} alt="" className="w-full h-full object-cover bg-[#0d0d14]" />
+                            </div>
+                          ))}
+                        </div>
+                        <span className="text-[10px] font-bold ml-1" style={{ color: meta.glow }}>
+                          {occupants.length} aqui
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1 text-white/20">
+                        <span className="text-[10px]">Vazio</span>
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Section: Sala de Fofoca */}
+          <div>
+            <div className="flex items-center gap-3 mb-5">
+              <div className="w-1 h-6 rounded-full bg-purple-500" />
+              <h2 className="text-white font-black text-xl">🤫 Sala de Fofoca</h2>
+              <div className="flex-1 h-px bg-purple-500/10" />
+
+              <Dialog open={gossipOpen} onOpenChange={setGossipOpen}>
+                <DialogTrigger asChild>
+                  <Button size="sm" className="rounded-full gap-1 text-xs font-bold bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/30">
+                    <Plus className="w-3 h-3" /> Nova Fofoca
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="bg-[#0d0d14] border-purple-500/30 rounded-3xl">
+                  <DialogHeader>
+                    <DialogTitle className="text-white">👁️ Criar Sala Secreta</DialogTitle>
+                  </DialogHeader>
+                  <Input
+                    value={gossipName}
+                    onChange={e => setGossipName(e.target.value)}
+                    placeholder="Nome da fofoca..."
+                    className="bg-white/5 border-white/15 text-white rounded-2xl"
+                  />
+                  <Button onClick={handleCreateGossip} className="rounded-2xl bg-purple-500 hover:bg-purple-600 font-bold" disabled={createGossipRoom.isPending}>
+                    {createGossipRoom.isPending ? 'Criando...' : '🤫 Criar'}
+                  </Button>
+                </DialogContent>
+              </Dialog>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+              {myGossip.length === 0 && (
+                <div className="col-span-full py-8 text-center text-white/20 text-sm">
+                  Nenhuma fofoca rolando... ainda 👀
+                </div>
+              )}
+              {myGossip.map(gr => (
+                <button
+                  key={gr.id}
+                  onClick={() => setLocation(`/gossip/${gr.id}`)}
+                  className="group flex flex-col items-center p-5 rounded-3xl border border-purple-500/20 bg-purple-500/8 hover:bg-purple-500/15 hover:border-purple-500/40 transition-all duration-300 hover:scale-105"
                 >
-                  <span className="text-4xl filter drop-shadow-[0_0_10px_rgba(255,255,255,0.5)]">
-                    {room.emoji}
-                  </span>
-                  
-                  {room.requiresApproval && (
-                    <div className="absolute -bottom-2 -right-2 w-6 h-6 bg-destructive rounded-full flex items-center justify-center text-xs shadow-lg">
-                      🔒
-                    </div>
-                  )}
-                </div>
+                  <div className="w-16 h-16 rounded-2xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center mb-3 text-3xl group-hover:scale-110 transition-transform">
+                    👁️
+                  </div>
+                  <p className="font-black text-sm text-white text-center">{gr.name}</p>
+                  <p className="text-[10px] text-purple-400 mt-1">{gr.memberIds.length} membros</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
 
-                <div className="mt-3 bg-card/80 backdrop-blur-md px-4 py-1 rounded-full border border-border shadow-lg group-hover:border-primary/50 transition-colors">
-                  <p className="font-bold text-sm whitespace-nowrap" style={{ color: room.color, textShadow: `0 0 5px ${room.color}80` }}>
-                    {room.name}
-                  </p>
+        {/* Right sidebar: online users */}
+        <div className="w-64 bg-black/30 border-l border-[#00c851]/10 backdrop-blur-xl flex flex-col p-4 overflow-y-auto">
+          <div className="flex items-center gap-2 mb-4">
+            <Users className="w-4 h-4 text-[#00c851]" />
+            <span className="text-white/80 font-bold text-sm">Pessoal Online</span>
+          </div>
+
+          {/* Wandering users */}
+          {wandering.length > 0 && (
+            <div className="mb-4">
+              <p className="text-white/30 text-[10px] uppercase tracking-widest mb-3">Na rua</p>
+              <div className="space-y-2">
+                {wandering.map(u => (
+                  <button
+                    key={u.id}
+                    onClick={() => setLocation(`/profile/${u.id}`)}
+                    className="w-full flex items-center gap-2 p-2 rounded-2xl hover:bg-white/5 transition-all text-left"
+                  >
+                    <AvatarBubble user={u} size="sm" />
+                    <span className="text-white/70 text-xs font-medium truncate">{u.displayName}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Users in rooms */}
+          {rooms.filter(r => (usersByRoom[r.id] || []).length > 0).map(room => {
+            const meta = ROOM_META[room.type] || ROOM_META.default;
+            const occupants = usersByRoom[room.id] || [];
+            return (
+              <div key={room.id} className="mb-4">
+                <p className="text-[10px] uppercase tracking-widest mb-2 font-bold" style={{ color: `${meta.glow}80` }}>
+                  {meta.emoji} {room.name}
+                </p>
+                <div className="space-y-2">
+                  {occupants.map(u => (
+                    <button
+                      key={u.id}
+                      onClick={() => setLocation(`/profile/${u.id}`)}
+                      className="w-full flex items-center gap-2 p-2 rounded-2xl hover:bg-white/5 transition-all text-left"
+                    >
+                      <AvatarBubble user={u} size="sm" />
+                      <span className="text-white/70 text-xs font-medium truncate">{u.displayName}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
             );
           })}
 
-          {/* Spawning Area */}
-          <div className="absolute bottom-8 left-8 flex flex-wrap gap-4 max-w-md bg-card/50 backdrop-blur-xl p-4 rounded-xl border border-border">
-            <p className="w-full text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">Street Level</p>
-            <div className="flex gap-2 flex-wrap">
-              {wanderingUsers.map(user => (
-                <AvatarBubble key={user.id} user={user} size="sm" showName onClick={() => setLocation(`/profile/${user.id}`)} />
-              ))}
-              {wanderingUsers.length === 0 && (
-                <p className="text-xs text-muted-foreground italic w-full">Quiet streets tonight.</p>
-              )}
+          {onlineUsers.length === 0 && (
+            <div className="text-center text-white/20 text-xs pt-8">
+              Ninguém online ainda...
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

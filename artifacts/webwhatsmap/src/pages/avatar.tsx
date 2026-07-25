@@ -1,22 +1,18 @@
 import React, { useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAppContext } from '@/context/AppContext';
-import { useUpdateUser, AvatarConfig, AvatarConfigAvatarStyle, AvatarConfigGender } from '@workspace/api-client-react';
-import { getAvatarUrl } from '@/lib/avatar';
-
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { useUpdateUser, AvatarConfig, AvatarConfigGender } from '@workspace/api-client-react';
+import { getAvatarUrl, AVATAR_STYLES } from '@/lib/avatar';
 import { Button } from '@/components/ui/button';
-import { Slider } from '@/components/ui/slider';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Wand2, ArrowRight } from 'lucide-react';
-import { AvatarBubble } from '@/components/AvatarBubble';
+import { Wand2, ArrowRight, RefreshCw } from 'lucide-react';
 
-const COLORS = [
-  '#ff00ff', '#00ffff', '#00ff00', '#ffff00', '#ff0000', 
-  '#8a2be2', '#ff1493', '#00ced1', '#32cd32', '#ff4500'
-];
+const SKIN_TONES = [10, 30, 50, 70, 90];
+const HAIR_COLORS = ['#1a1a1a', '#8B4513', '#FFD700', '#FF6347', '#FF1493', '#00BFFF', '#8B008B', '#FFFFFF'];
+const FRAME_COLORS = ['#00c851', '#00e5ff', '#ff1493', '#ff9500', '#bf5af2', '#ff3b30', '#34c759', '#007aff'];
+
+function randomItem<T>(arr: T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
 
 export default function AvatarCreator() {
   const [, setLocation] = useLocation();
@@ -26,13 +22,13 @@ export default function AvatarCreator() {
   const [config, setConfig] = useState<AvatarConfig>(currentUser?.avatarConfig || {
     skinTone: 50,
     hairStyle: 50,
-    hairColor: '#ff00ff',
+    hairColor: '#1a1a1a',
     eyeStyle: 50,
-    outfitColor: '#00ffff',
+    outfitColor: '#007aff',
     gender: 'other',
     accessories: [],
-    avatarStyle: 'lorelei',
-    frameColor: '#8a2be2',
+    avatarStyle: 'notionists',
+    frameColor: '#00c851',
   });
 
   if (!currentUser) {
@@ -40,13 +36,22 @@ export default function AvatarCreator() {
     return null;
   }
 
+  const randomize = () => {
+    setConfig({
+      skinTone: Math.floor(Math.random() * 100),
+      hairStyle: Math.floor(Math.random() * 100),
+      eyeStyle: Math.floor(Math.random() * 100),
+      hairColor: randomItem(HAIR_COLORS),
+      outfitColor: randomItem(FRAME_COLORS),
+      frameColor: randomItem(FRAME_COLORS),
+      gender: randomItem(['male', 'female', 'other'] as AvatarConfigGender[]),
+      accessories: [],
+      avatarStyle: randomItem(AVATAR_STYLES.map(s => s.id)) as any,
+    });
+  };
+
   const handleSave = () => {
-    updateUser.mutate({
-      id: currentUser.id,
-      data: {
-        avatarConfig: config
-      }
-    }, {
+    updateUser.mutate({ id: currentUser.id, data: { avatarConfig: config } }, {
       onSuccess: (updatedUser) => {
         setCurrentUser(updatedUser);
         setLocation('/map');
@@ -54,173 +59,175 @@ export default function AvatarCreator() {
     });
   };
 
-  const randomize = () => {
-    setConfig({
-      skinTone: Math.floor(Math.random() * 100),
-      hairStyle: Math.floor(Math.random() * 100),
-      eyeStyle: Math.floor(Math.random() * 100),
-      hairColor: COLORS[Math.floor(Math.random() * COLORS.length)],
-      outfitColor: COLORS[Math.floor(Math.random() * COLORS.length)],
-      frameColor: COLORS[Math.floor(Math.random() * COLORS.length)],
-      gender: ['male', 'female', 'other'][Math.floor(Math.random() * 3)] as AvatarConfigGender,
-      accessories: [],
-      avatarStyle: ['lorelei', 'bottts', 'adventurer', 'fun-emoji'][Math.floor(Math.random() * 4)] as AvatarConfigAvatarStyle,
-    });
-  };
-
-  const currentPreviewUrl = getAvatarUrl(config);
+  const previewUrl = getAvatarUrl(config);
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-center p-4 bg-background map-grid-pattern">
-      <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
-        
-        {/* Preview Panel */}
-        <div className="flex flex-col items-center justify-center space-y-8 sticky top-8">
-          <div className="text-center space-y-2">
-            <h1 className="text-4xl font-black neon-text-accent">Create Your Look</h1>
-            <p className="text-muted-foreground">This is how the neighborhood will see you.</p>
-          </div>
+    <div className="min-h-screen w-full bg-[#0a0a0f] flex flex-col items-center justify-center p-4 relative overflow-hidden">
+      {/* Background */}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] rounded-full bg-[#00c851]/8 blur-[100px]" />
+        <div className="absolute inset-0 opacity-5" style={{
+          backgroundImage: 'linear-gradient(#00c851 1px, transparent 1px), linear-gradient(90deg, #00c851 1px, transparent 1px)',
+          backgroundSize: '40px 40px'
+        }} />
+      </div>
 
-          <div 
-            className="w-64 h-64 rounded-full overflow-hidden transition-all duration-300 neon-glow-primary"
-            style={{ 
-              borderColor: config.frameColor,
-              borderWidth: '4px',
-              boxShadow: `0 0 20px ${config.frameColor}80, 0 0 40px ${config.frameColor}40`
-            }}
-          >
-            <img src={currentPreviewUrl} alt="Avatar Preview" className="w-full h-full object-cover bg-card" />
-          </div>
-
-          <div className="flex gap-4 w-full max-w-xs">
-            <Button variant="outline" onClick={randomize} className="flex-1 hover:neon-glow-secondary">
-              <Wand2 className="w-4 h-4 mr-2" /> Randomize
-            </Button>
-            <Button onClick={handleSave} className="flex-1 bg-primary text-primary-foreground hover:neon-glow-primary" disabled={updateUser.isPending}>
-              Join Map <ArrowRight className="w-4 h-4 ml-2" />
-            </Button>
-          </div>
+      <div className="relative z-10 w-full max-w-4xl">
+        <div className="text-center mb-8">
+          <h1 className="text-4xl font-black text-white mb-2" style={{ textShadow: '0 0 30px #00c85180' }}>
+            Crie seu Avatar
+          </h1>
+          <p className="text-white/50 text-sm">É assim que o bairro vai te ver</p>
         </div>
 
-        {/* Controls Panel */}
-        <Card className="border-accent/20 bg-background/80 backdrop-blur-xl">
-          <CardHeader>
-            <CardTitle>Avatar Settings</CardTitle>
-            <CardDescription>Adjust sliders and colors to match your vibe.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            
-            <div className="space-y-3">
-              <Label>Style Base</Label>
-              <Select value={config.avatarStyle} onValueChange={(v: AvatarConfigAvatarStyle) => setConfig({ ...config, avatarStyle: v })}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="lorelei">Lorelei (Modern)</SelectItem>
-                  <SelectItem value="bottts">Bottts (Robots)</SelectItem>
-                  <SelectItem value="adventurer">Adventurer</SelectItem>
-                  <SelectItem value="fun-emoji">Fun Emoji</SelectItem>
-                </SelectContent>
-              </Select>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+
+          {/* Preview */}
+          <div className="flex flex-col items-center gap-6 sticky top-8">
+            <div
+              className="w-52 h-52 rounded-full overflow-hidden transition-all duration-500"
+              style={{
+                border: `4px solid ${config.frameColor}`,
+                boxShadow: `0 0 0 8px ${config.frameColor}20, 0 0 60px ${config.frameColor}50`,
+                background: '#0d0d14',
+              }}
+            >
+              <img src={previewUrl} alt="Preview" className="w-full h-full object-cover" />
             </div>
 
-            <div className="space-y-3">
-              <Label>Gender Vibe</Label>
-              <Select value={config.gender} onValueChange={(v: AvatarConfigGender) => setConfig({ ...config, gender: v })}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="male">Masculine</SelectItem>
-                  <SelectItem value="female">Feminine</SelectItem>
-                  <SelectItem value="other">Androgynous / Other</SelectItem>
-                </SelectContent>
-              </Select>
+            <div className="flex gap-3">
+              <Button
+                variant="outline"
+                onClick={randomize}
+                className="border-white/20 text-white hover:bg-white/10 rounded-2xl gap-2"
+              >
+                <RefreshCw className="w-4 h-4" /> Aleatório
+              </Button>
+              <Button
+                onClick={handleSave}
+                disabled={updateUser.isPending}
+                className="rounded-2xl gap-2 font-bold text-white"
+                style={{ background: 'linear-gradient(135deg, #00c851, #00a844)', boxShadow: '0 0 20px #00c85140' }}
+              >
+                {updateUser.isPending ? 'Salvando...' : (<><ArrowRight className="w-4 h-4" /> Entrar no Bairro</>)}
+              </Button>
             </div>
+          </div>
 
-            <div className="space-y-3">
-              <div className="flex justify-between">
-                <Label>Skin Tone</Label>
-                <span className="text-xs text-muted-foreground">{config.skinTone}</span>
-              </div>
-              <Slider 
-                value={[config.skinTone]} 
-                min={0} max={100} step={1}
-                onValueChange={([v]) => setConfig({ ...config, skinTone: v })}
-              />
-            </div>
+          {/* Controls */}
+          <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl p-6 space-y-6">
 
-            <div className="space-y-3">
-              <div className="flex justify-between">
-                <Label>Hair Style</Label>
-                <span className="text-xs text-muted-foreground">{config.hairStyle}</span>
-              </div>
-              <Slider 
-                value={[config.hairStyle]} 
-                min={0} max={100} step={1}
-                onValueChange={([v]) => setConfig({ ...config, hairStyle: v })}
-              />
-            </div>
-
-            <div className="space-y-3">
-              <div className="flex justify-between">
-                <Label>Eye Style</Label>
-                <span className="text-xs text-muted-foreground">{config.eyeStyle}</span>
-              </div>
-              <Slider 
-                value={[config.eyeStyle]} 
-                min={0} max={100} step={1}
-                onValueChange={([v]) => setConfig({ ...config, eyeStyle: v })}
-              />
-            </div>
-
-            <div className="grid grid-cols-3 gap-4 pt-4 border-t border-border">
-              <div className="space-y-2">
-                <Label className="text-xs">Hair Color</Label>
-                <div className="flex flex-wrap gap-2">
-                  {COLORS.slice(0, 5).map(c => (
-                    <button 
-                      key={'hair'+c} 
-                      className={`w-6 h-6 rounded-full border-2 ${config.hairColor === c ? 'border-foreground scale-110' : 'border-transparent'}`}
-                      style={{ backgroundColor: c }}
-                      onClick={() => setConfig({ ...config, hairColor: c })}
-                    />
-                  ))}
-                </div>
-              </div>
-              
-              <div className="space-y-2">
-                <Label className="text-xs">Outfit Color</Label>
-                <div className="flex flex-wrap gap-2">
-                  {COLORS.slice(3, 8).map(c => (
-                    <button 
-                      key={'outfit'+c} 
-                      className={`w-6 h-6 rounded-full border-2 ${config.outfitColor === c ? 'border-foreground scale-110' : 'border-transparent'}`}
-                      style={{ backgroundColor: c }}
-                      onClick={() => setConfig({ ...config, outfitColor: c })}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label className="text-xs">Neon Ring</Label>
-                <div className="flex flex-wrap gap-2">
-                  {COLORS.map(c => (
-                    <button 
-                      key={'frame'+c} 
-                      className={`w-6 h-6 rounded-full border-2 ${config.frameColor === c ? 'border-foreground scale-110' : 'border-transparent'}`}
-                      style={{ backgroundColor: c }}
-                      onClick={() => setConfig({ ...config, frameColor: c })}
-                    />
-                  ))}
-                </div>
+            {/* Style */}
+            <div>
+              <p className="text-white/70 text-xs font-bold uppercase tracking-widest mb-3">Estilo do Avatar</p>
+              <div className="grid grid-cols-5 gap-2">
+                {AVATAR_STYLES.map(s => (
+                  <button
+                    key={s.id}
+                    onClick={() => setConfig({ ...config, avatarStyle: s.id as any })}
+                    className="flex flex-col items-center gap-1 p-2 rounded-2xl border transition-all text-xs"
+                    style={{
+                      borderColor: config.avatarStyle === s.id ? '#00c851' : 'rgba(255,255,255,0.1)',
+                      background: config.avatarStyle === s.id ? '#00c85115' : 'transparent',
+                      color: config.avatarStyle === s.id ? '#00c851' : 'rgba(255,255,255,0.5)',
+                      boxShadow: config.avatarStyle === s.id ? '0 0 15px #00c85130' : 'none',
+                    }}
+                  >
+                    <div className="w-10 h-10 rounded-full overflow-hidden bg-[#0d0d14]">
+                      <img src={getAvatarUrl({ ...config, avatarStyle: s.id as any })} alt={s.label} className="w-full h-full object-cover" />
+                    </div>
+                    <span className="font-medium">{s.label}</span>
+                  </button>
+                ))}
               </div>
             </div>
 
-          </CardContent>
-        </Card>
+            {/* Gender */}
+            <div>
+              <p className="text-white/70 text-xs font-bold uppercase tracking-widest mb-3">Identidade</p>
+              <div className="flex gap-2">
+                {[
+                  { val: 'male', label: '♂️ Homem' },
+                  { val: 'female', label: '♀️ Mulher' },
+                  { val: 'other', label: '⚧️ Outro' },
+                ].map(g => (
+                  <button
+                    key={g.val}
+                    onClick={() => setConfig({ ...config, gender: g.val as AvatarConfigGender })}
+                    className="flex-1 py-2 px-3 rounded-2xl text-sm font-semibold transition-all border"
+                    style={{
+                      borderColor: config.gender === g.val ? '#00c851' : 'rgba(255,255,255,0.1)',
+                      background: config.gender === g.val ? '#00c85120' : 'rgba(255,255,255,0.05)',
+                      color: config.gender === g.val ? '#00c851' : 'rgba(255,255,255,0.5)',
+                    }}
+                  >
+                    {g.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Hair Color */}
+            <div>
+              <p className="text-white/70 text-xs font-bold uppercase tracking-widest mb-3">Cor do Cabelo</p>
+              <div className="flex gap-2 flex-wrap">
+                {HAIR_COLORS.map(c => (
+                  <button
+                    key={c}
+                    onClick={() => setConfig({ ...config, hairColor: c })}
+                    className="w-9 h-9 rounded-full transition-all"
+                    style={{
+                      backgroundColor: c,
+                      border: config.hairColor === c ? `3px solid white` : '3px solid transparent',
+                      boxShadow: config.hairColor === c ? `0 0 12px ${c}80` : 'none',
+                      transform: config.hairColor === c ? 'scale(1.2)' : 'scale(1)',
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Frame Color */}
+            <div>
+              <p className="text-white/70 text-xs font-bold uppercase tracking-widest mb-3">Cor do Anel</p>
+              <div className="flex gap-2 flex-wrap">
+                {FRAME_COLORS.map(c => (
+                  <button
+                    key={c}
+                    onClick={() => setConfig({ ...config, frameColor: c })}
+                    className="w-9 h-9 rounded-full transition-all"
+                    style={{
+                      backgroundColor: c,
+                      border: config.frameColor === c ? `3px solid white` : '3px solid transparent',
+                      boxShadow: config.frameColor === c ? `0 0 15px ${c}90` : 'none',
+                      transform: config.frameColor === c ? 'scale(1.2)' : 'scale(1)',
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Skin Tone */}
+            <div>
+              <p className="text-white/70 text-xs font-bold uppercase tracking-widest mb-3">Tom de Pele</p>
+              <div className="flex gap-2">
+                {SKIN_TONES.map(t => (
+                  <button
+                    key={t}
+                    onClick={() => setConfig({ ...config, skinTone: t })}
+                    className="w-10 h-10 rounded-full transition-all"
+                    style={{
+                      background: `hsl(${30 - t * 0.1}, ${70 - t * 0.3}%, ${90 - t * 0.5}%)`,
+                      border: config.skinTone === t ? '3px solid white' : '3px solid transparent',
+                      transform: config.skinTone === t ? 'scale(1.2)' : 'scale(1)',
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+
+          </div>
+        </div>
       </div>
     </div>
   );

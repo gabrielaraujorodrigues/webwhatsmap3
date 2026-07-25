@@ -3,20 +3,38 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: WebWhatsMap - Social WhatsApp World API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: users
+    description: User operations
+  - name: rooms
+    description: Room operations
+  - name: messages
+    description: Chat messages
+  - name: marriages
+    description: Marriage system
+  - name: invites
+    description: Room invitations
+  - name: stats
+    description: Online presence stats
+  - name: music
+    description: Music request system for bars
+  - name: entry
+    description: Room entry approval system
+  - name: gossip
+    description: Gossip room system
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +42,472 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: List all registered users
+      responses:
+        "200":
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+    post:
+      operationId: createUser
+      tags: [users]
+      summary: Register or login a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserInput"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "200":
+          description: User already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /users/{id}:
+    get:
+      operationId: getUser
+      tags: [users]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: User found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "404":
+          description: User not found
+    patch:
+      operationId: updateUser
+      tags: [users]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserUpdate"
+      responses:
+        "200":
+          description: User updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /rooms:
+    get:
+      operationId: listRooms
+      tags: [rooms]
+      summary: List all rooms on the map
+      responses:
+        "200":
+          description: List of rooms
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Room"
+
+  /rooms/{roomId}/users:
+    get:
+      operationId: getRoomUsers
+      tags: [rooms]
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Users in the room
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+
+  /messages/{roomId}:
+    get:
+      operationId: getRoomMessages
+      tags: [messages]
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Recent messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Message"
+    post:
+      operationId: sendRoomMessage
+      tags: [messages]
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageInput"
+      responses:
+        "201":
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+
+  /marriages:
+    get:
+      operationId: listMarriages
+      tags: [marriages]
+      responses:
+        "200":
+          description: List of marriages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Marriage"
+    post:
+      operationId: createMarriage
+      tags: [marriages]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarriageInput"
+      responses:
+        "201":
+          description: Marriage proposal sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Marriage"
+
+  /marriages/{id}:
+    patch:
+      operationId: updateMarriage
+      tags: [marriages]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarriageUpdate"
+      responses:
+        "200":
+          description: Marriage updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Marriage"
+
+  /invites:
+    post:
+      operationId: createInvite
+      tags: [invites]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteInput"
+      responses:
+        "201":
+          description: Invite sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invite"
+
+  /invites/{id}:
+    patch:
+      operationId: updateInvite
+      tags: [invites]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteUpdate"
+      responses:
+        "200":
+          description: Invite updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invite"
+
+  /online-stats:
+    get:
+      operationId: getOnlineStats
+      tags: [stats]
+      summary: Real-time presence stats
+      responses:
+        "200":
+          description: Online presence overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnlineStats"
+
+  /music-requests/{roomId}:
+    get:
+      operationId: getMusicQueue
+      tags: [music]
+      summary: Get music request queue for a room
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Music queue
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicQueue"
+    post:
+      operationId: requestSong
+      tags: [music]
+      summary: Request a song in a bar room
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MusicRequestInput"
+      responses:
+        "201":
+          description: Song requested
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicRequest"
+
+  /music-requests/{roomId}/{requestId}/vote:
+    post:
+      operationId: voteSong
+      tags: [music]
+      summary: Vote for a song in the queue
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoteInput"
+      responses:
+        "200":
+          description: Vote registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicRequest"
+
+  /entry-requests/{roomId}:
+    get:
+      operationId: listEntryRequests
+      tags: [entry]
+      summary: List pending entry requests for a room
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Pending entry requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EntryRequest"
+    post:
+      operationId: createEntryRequest
+      tags: [entry]
+      summary: Request entry into a room
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EntryRequestInput"
+      responses:
+        "201":
+          description: Entry request sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EntryRequest"
+
+  /entry-requests/{roomId}/{requestId}:
+    patch:
+      operationId: respondEntryRequest
+      tags: [entry]
+      summary: Approve or reject an entry request
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EntryRequestUpdate"
+      responses:
+        "200":
+          description: Entry request updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EntryRequest"
+
+  /gossip-rooms:
+    get:
+      operationId: listGossipRooms
+      tags: [gossip]
+      summary: List active gossip rooms
+      responses:
+        "200":
+          description: Gossip rooms
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GossipRoom"
+    post:
+      operationId: createGossipRoom
+      tags: [gossip]
+      summary: Create a gossip room (invite-only private chat)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GossipRoomInput"
+      responses:
+        "201":
+          description: Gossip room created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GossipRoom"
+
+  /gossip-rooms/{gossipRoomId}/messages:
+    get:
+      operationId: getGossipMessages
+      tags: [gossip]
+      summary: Get messages from a gossip room
+      parameters:
+        - name: gossipRoomId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Gossip messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Message"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +515,497 @@ components:
       properties:
         status:
           type: string
+      required: [status]
+
+    AvatarConfig:
+      type: object
+      properties:
+        skinTone:
+          type: integer
+        hairStyle:
+          type: integer
+        hairColor:
+          type: string
+        eyeStyle:
+          type: integer
+        outfitColor:
+          type: string
+        gender:
+          type: string
+          enum: [male, female, other]
+        accessories:
+          type: array
+          items:
+            type: string
+        avatarStyle:
+          type: string
+          enum: [memoji, lorelei, bottts, adventurer, fun-emoji]
+          description: "Modern avatar style selector"
+        frameColor:
+          type: string
+          description: "Border/frame color for avatar display"
+      required:
+        - skinTone
+        - hairStyle
+        - hairColor
+        - eyeStyle
+        - outfitColor
+        - gender
+        - accessories
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        whatsappName:
+          type: string
+        whatsappNumber:
+          type: string
+        displayName:
+          type: string
+        avatarConfig:
+          $ref: "#/components/schemas/AvatarConfig"
+        currentRoomId:
+          type: ["integer", "null"]
+        marriedToId:
+          type: ["integer", "null"]
+        isOnline:
+          type: boolean
+        groupId:
+          type: ["string", "null"]
+          description: "WhatsApp Group ID this user belongs to"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - whatsappName
+        - whatsappNumber
+        - displayName
+        - avatarConfig
+        - currentRoomId
+        - marriedToId
+        - isOnline
+        - groupId
+        - createdAt
+
+    UserInput:
+      type: object
+      properties:
+        whatsappName:
+          type: string
+          minLength: 1
+        whatsappNumber:
+          type: string
+          minLength: 5
+        savedContactName:
+          type: ["string", "null"]
+        groupId:
+          type: ["string", "null"]
+          description: "WhatsApp Group ID to join"
+      required:
+        - whatsappName
+        - whatsappNumber
+
+    UserUpdate:
+      type: object
+      properties:
+        displayName:
+          type: string
+        avatarConfig:
+          $ref: "#/components/schemas/AvatarConfig"
+
+    Room:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        type:
+          type: string
+          enum: [bar, living_room, cinema, revoada, beach, park, dance_floor, gossip]
+        description:
+          type: string
+        emoji:
+          type: string
+        color:
+          type: string
+        maxCapacity:
+          type: integer
+        userCount:
+          type: integer
+        positionX:
+          type: number
+        positionY:
+          type: number
+        positionZ:
+          type: number
+        requiresApproval:
+          type: boolean
+          description: "Whether new entrants need approval from first member"
+      required:
+        - id
+        - name
+        - type
+        - description
+        - emoji
+        - color
+        - maxCapacity
+        - userCount
+        - positionX
+        - positionY
+        - positionZ
+        - requiresApproval
+
+    Message:
+      type: object
+      properties:
+        id:
+          type: integer
+        roomId:
+          type: ["integer", "null"]
+        userId:
+          type: integer
+        content:
+          type: string
+        userName:
+          type: string
+        userNumber:
+          type: string
+        avatarConfig:
+          $ref: "#/components/schemas/AvatarConfig"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - roomId
+        - userId
+        - content
+        - userName
+        - userNumber
+        - avatarConfig
+        - createdAt
+
+    MessageInput:
+      type: object
+      properties:
+        userId:
+          type: integer
+        content:
+          type: string
+          minLength: 1
+      required:
+        - userId
+        - content
+
+    Marriage:
+      type: object
+      properties:
+        id:
+          type: integer
+        proposerId:
+          type: integer
+        proposedToId:
+          type: integer
+        status:
+          type: string
+          enum: [pending, accepted, rejected]
+        proposerName:
+          type: string
+        proposedToName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - proposerId
+        - proposedToId
+        - status
+        - proposerName
+        - proposedToName
+        - createdAt
+
+    MarriageInput:
+      type: object
+      properties:
+        proposerId:
+          type: integer
+        proposedToId:
+          type: integer
+      required:
+        - proposerId
+        - proposedToId
+
+    MarriageUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [accepted, rejected]
       required:
         - status
 
+    Invite:
+      type: object
+      properties:
+        id:
+          type: integer
+        fromUserId:
+          type: integer
+        toUserId:
+          type: integer
+        roomId:
+          type: integer
+        status:
+          type: string
+          enum: [pending, accepted, rejected]
+        fromUserName:
+          type: string
+        roomName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - fromUserId
+        - toUserId
+        - roomId
+        - status
+        - fromUserName
+        - roomName
+        - createdAt
+
+    InviteInput:
+      type: object
+      properties:
+        fromUserId:
+          type: integer
+        toUserId:
+          type: integer
+        roomId:
+          type: integer
+      required:
+        - fromUserId
+        - toUserId
+        - roomId
+
+    InviteUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [accepted, rejected]
+      required:
+        - status
+
+    RoomPresence:
+      type: object
+      properties:
+        roomId:
+          type: integer
+        roomName:
+          type: string
+        roomType:
+          type: string
+        userCount:
+          type: integer
+        users:
+          type: array
+          items:
+            $ref: "#/components/schemas/User"
+      required:
+        - roomId
+        - roomName
+        - roomType
+        - userCount
+        - users
+
+    OnlineStats:
+      type: object
+      properties:
+        totalOnline:
+          type: integer
+        roomPresence:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoomPresence"
+        usersWithoutRoom:
+          type: integer
+      required:
+        - totalOnline
+        - roomPresence
+        - usersWithoutRoom
+
+    MusicRequest:
+      type: object
+      properties:
+        id:
+          type: integer
+        roomId:
+          type: integer
+        userId:
+          type: integer
+        userName:
+          type: string
+        songTitle:
+          type: string
+        songArtist:
+          type: string
+        youtubeUrl:
+          type: ["string", "null"]
+        votes:
+          type: integer
+        status:
+          type: string
+          enum: [queued, playing, played, skipped]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - roomId
+        - userId
+        - userName
+        - songTitle
+        - songArtist
+        - youtubeUrl
+        - votes
+        - status
+        - createdAt
+
+    MusicRequestInput:
+      type: object
+      properties:
+        userId:
+          type: integer
+        songTitle:
+          type: string
+          minLength: 1
+        songArtist:
+          type: string
+          minLength: 1
+        youtubeUrl:
+          type: ["string", "null"]
+      required:
+        - userId
+        - songTitle
+        - songArtist
+
+    MusicQueue:
+      type: object
+      properties:
+        nowPlaying:
+          $ref: "#/components/schemas/MusicRequest"
+        queue:
+          type: array
+          items:
+            $ref: "#/components/schemas/MusicRequest"
+      required:
+        - queue
+
+    VoteInput:
+      type: object
+      properties:
+        userId:
+          type: integer
+      required:
+        - userId
+
+    EntryRequest:
+      type: object
+      properties:
+        id:
+          type: integer
+        roomId:
+          type: integer
+        userId:
+          type: integer
+        userName:
+          type: string
+        userNumber:
+          type: string
+        avatarConfig:
+          $ref: "#/components/schemas/AvatarConfig"
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - roomId
+        - userId
+        - userName
+        - userNumber
+        - avatarConfig
+        - status
+        - createdAt
+
+    EntryRequestInput:
+      type: object
+      properties:
+        userId:
+          type: integer
+      required:
+        - userId
+
+    EntryRequestUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [approved, rejected]
+      required:
+        - status
+
+    GossipRoom:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        creatorId:
+          type: integer
+        creatorName:
+          type: string
+        memberIds:
+          type: array
+          items:
+            type: integer
+        memberCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - creatorId
+        - creatorName
+        - memberIds
+        - memberCount
+        - createdAt
+
+    GossipRoomInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        creatorId:
+          type: integer
+        memberIds:
+          type: array
+          items:
+            type: integer
+      required:
+        - name
+        - creatorId
+        - memberIds

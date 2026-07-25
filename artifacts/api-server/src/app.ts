@@ -1,8 +1,10 @@
+import http from "http";
 import express, { type Express } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
-import router from "./routes";
+import { router } from "./routes";
 import { logger } from "./lib/logger";
+import { createSocketServer } from "./socket";
 
 const app: Express = express();
 
@@ -31,4 +33,8 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);
 
-export default app;
+// Create HTTP server and attach Socket.io
+const httpServer = http.createServer(app);
+createSocketServer(httpServer);
+
+export default httpServer;

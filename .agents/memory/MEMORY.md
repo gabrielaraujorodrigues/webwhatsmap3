@@ -1,0 +1,2 @@
+- [WebWhatsMap architecture](webwhatsmap-arch.md) — full rebuild done; socket.io + Express + Drizzle + React; key patterns and table names recorded.
+- [DB libs rebuild rule](db-libs-rebuild.md) — after any DB schema change, run `pnpm run typecheck:libs` before typechecking artifact packages or declarations go stale.
